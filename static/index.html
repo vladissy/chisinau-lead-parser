@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chisinau Lead Parser — Поиск локальных клиентов без сайта</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              925: '#0b1120',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .log-box::-webkit-scrollbar { width: 6px; }
+    .log-box::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          MD
+        </div>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-white">Chisinau Lead Parser</h1>
+          <p class="text-xs text-slate-400">Поиск локальных клиентов в Кишинёве • Без сайта • ≤ 9 сотрудников • Оборот ≤ 18 млн лей</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="openSheetsConfigBtn" type="button"
+          class="px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition flex items-center gap-2">
+          <span>📊</span>
+          <span>Настройка Google Sheets</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Search & Filters Form -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+      <form id="parseForm" class="space-y-5">
+        <!-- Keyword Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+          <div class="lg:col-span-7">
+            <label for="keywordInput" class="block text-sm font-medium text-slate-300 mb-1.5">
+              Ключевое слово ниши
+            </label>
+            <input id="keywordInput" type="text" required
+              placeholder="Например: стоматология, автосервис, салон красоты, мебель на заказ..."
+              class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-white placeholder-slate-500 text-base transition" />
+          </div>
+          <div class="lg:col-span-2">
+            <label for="maxPerSource" class="block text-sm font-medium text-slate-300 mb-1.5">
+              Лимит / источник
+            </label>
+            <input id="maxPerSource" type="number" min="3" max="60" value="12"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 outline-none text-white text-base" />
+          </div>
+          <div class="lg:col-span-3">
+            <button id="startBtn" type="submit"
+              class="w-full py-3 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-semibold text-base shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+              Запустить парсинг
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Niche Presets -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-500">Быстрые ниши:</span>
+          <button type="button" data-niche="стоматология" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">стоматология</button>
+          <button type="button" data-niche="автосервис" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">автосервис</button>
+          <button type="button" data-niche="салон красоты" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">салон красоты</button>
+          <button type="button" data-niche="ремонт квартир" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">ремонт квартир</button>
+          <button type="button" data-niche="мебель на заказ" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">мебель на заказ</button>
+          <button type="button" data-niche="клининг" class="niche-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition">клининг</button>
+        </div>
+
+        <!-- Sources + Strict Qualification Rules -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+          <!-- Sources -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Источники (Кишинёв)</h2>
+            <div class="grid grid-cols-2 gap-2.5 text-sm">
+              <label class="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input type="checkbox" name="source" value="google_maps" checked class="accent-emerald-500 w-4 h-4" />
+                <span>Google Maps</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input type="checkbox" name="source" value="999.md" checked class="accent-emerald-500 w-4 h-4" />
+                <span>999.md</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input type="checkbox" name="source" value="data2b.md" checked class="accent-emerald-500 w-4 h-4" />
+                <span>Data2B.md (реестр)</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input type="checkbox" name="source" value="yellowpages.md" checked class="accent-emerald-500 w-4 h-4" />
+                <span>YellowPages.md</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Mandatory Qualification Rules -->
+          <div class="bg-emerald-950/20 border border-emerald-500/25 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Критерии фильтрации клиентов</h2>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Микробизнес MD</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="requireNoWebsite" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                <span>Только без сайта</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="ignoreSocial" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                <span class="text-slate-300">Соцсети ≠ сайт</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <label for="maxEmployees" class="text-slate-400 whitespace-nowrap text-xs">Сотрудников ≤</label>
+                <input id="maxEmployees" type="number" value="9" min="1" max="500"
+                  class="w-20 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm" />
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="maxTurnover" class="text-slate-400 whitespace-nowrap text-xs">Оборот ≤ (млн лей)</label>
+                <input id="maxTurnover" type="number" value="18" min="0" step="0.5"
+                  class="w-20 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-sm" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-400">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="enrichRegistry" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
+                <span>Проверять компании в реестре Data2B.md (IDNO, штат, оборот)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer text-emerald-300">
+                <input id="autoExport" type="checkbox" class="accent-emerald-500 w-3.5 h-3.5" />
+                <span>Авто-выгрузка в Google Sheets</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Live Progress & Logs -->
+    <section id="progressSection" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="stageText" class="text-sm font-medium text-slate-200">Запуск...</span>
+        </div>
+        <span id="progressPct" class="text-sm font-mono text-emerald-400">0%</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div id="progressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <div id="logBox" class="log-box bg-slate-950 border border-slate-800 rounded-xl p-3 h-36 overflow-y-auto font-mono text-xs text-slate-400 space-y-1"></div>
+    </section>
+
+    <!-- Stats Row -->
+    <section id="statsSection" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Всего собрано</div>
+        <div id="statRaw" class="text-2xl font-bold text-white mt-1">0</div>
+      </div>
+      <div class="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3.5">
+        <div class="text-xs text-emerald-300">Подходящие лиды</div>
+        <div id="statQualified" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Найдено в реестре</div>
+        <div id="statRegistry" class="text-2xl font-bold text-sky-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Откл: есть сайт</div>
+        <div id="statWebsite" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Откл: &gt; 9 сотр.</div>
+        <div id="statEmployees" class="text-2xl font-bold text-rose-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Откл: &gt; 18M лей</div>
+        <div id="statTurnover" class="text-2xl font-bold text-rose-400 mt-1">0</div>
+      </div>
+    </section>
+
+    <!-- Results Table & Export Bar -->
+    <section id="resultsSection" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <!-- Tabs -->
+        <div class="flex items-center gap-2">
+          <button id="tabQualified" type="button"
+            class="px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Подходящие (<span id="tabQualifiedCount">0</span>)
+          </button>
+          <button id="tabRejected" type="button"
+            class="px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-800/70 text-slate-400 border border-slate-700 hover:text-slate-200">
+            Отфильтрованные (<span id="tabRejectedCount">0</span>)
+          </button>
+        </div>
+
+        <!-- Export Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="tableFilterInput" type="text" placeholder="Фильтр по названию / телефону..."
+            class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-500" />
+          <button id="exportSheetsBtn" type="button"
+            class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition flex items-center gap-1.5 cursor-pointer">
+            <span>📊</span>
+            <span>Отправить в Google Sheets</span>
+          </button>
+          <a id="downloadCsvBtn" href="#"
+            class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition">
+            ⬇ CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- Export status banner -->
+      <div id="exportBanner" class="hidden px-5 py-3 text-sm border-b border-slate-800"></div>
+
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-950/70 text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+              <th class="py-3 px-4">Клиент / Компания</th>
+              <th class="py-3 px-4">Источник</th>
+              <th class="py-3 px-4">Телефон</th>
+              <th class="py-3 px-4">Адрес</th>
+              <th class="py-3 px-4">IDNO</th>
+              <th class="py-3 px-4">Сотрудники</th>
+              <th class="py-3 px-4">Оборот (лей)</th>
+              <th class="py-3 px-4">Сайт / Соцсети</th>
+              <th class="py-3 px-4">Статус</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Google Sheets Config Modal -->
+  <div id="sheetsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-white">Настройка выгрузки в Google Таблицу</h3>
+        <button id="closeSheetsModalBtn" type="button" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-4 text-sm">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1.5">Способ подключения</label>
+          <select id="exportModeSelect"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white outline-none focus:border-emerald-500">
+            <option value="webhook">Google Apps Script Webhook (рекомендуется — без ключей API)</option>
+            <option value="gsheets_cli">Локальный gsheets CLI (если настроен в системе)</option>
+            <option value="service_account">Google Service Account JSON (через .env)</option>
+          </select>
+        </div>
+
+        <div id="webhookFields" class="space-y-3">
+          <div>
+            <label for="webhookUrlInput" class="block text-slate-300 font-medium mb-1">URL веб-приложения Apps Script</label>
+            <input id="webhookUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-emerald-500" />
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-emerald-400">Готовый код для Google Таблицы (Расширения → Apps Script):</span>
+              <button id="copyScriptBtn" type="button"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition">
+                Скопировать код
+              </button>
+            </div>
+            <pre id="appsScriptCode" class="text-[11px] text-slate-400 overflow-x-auto max-h-44 leading-relaxed"></pre>
+          </div>
+        </div>
+
+        <div id="spreadsheetIdFields" class="hidden space-y-3">
+          <div>
+            <label for="spreadsheetIdInput" class="block text-slate-300 font-medium mb-1">Ссылка на Google Таблицу или Spreadsheet ID</label>
+            <input id="spreadsheetIdInput" type="text" placeholder="https://docs.google.com/spreadsheets/d/1ABC.../edit"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="sheetNameInput" class="block text-slate-300 font-medium mb-1">Название листа в таблице</label>
+          <input id="sheetNameInput" type="text" value="Leads"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="saveSheetsConfigBtn" type="button"
+          class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">
+          Сохранить настройки
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
